@@ -1,5 +1,5 @@
 [package]
-name = "casper-mind-contracts"
+name = "owl-contracts"
 version = "0.1.0"
 edition = "2021"
 
@@ -8,6 +8,3 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 odra = "2.8.2"
-
-[dev-dependencies]
-odra-test = "2.8.2"
