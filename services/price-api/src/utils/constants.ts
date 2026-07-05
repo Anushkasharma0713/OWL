@@ -1,0 +1,9 @@
+export const SERVICE_NAME = 'price-api';
+export const SERVICE_VERSION = '1.0.0';
+export const DEFAULT_CACHE_TTL_MS = 15_000;
+export const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
+export const DEFAULT_RATE_LIMIT_MAX = 30;
+export const DEFAULT_PORT = 4000;
+export const DEFAULT_NETWORK = 'casper-test';
+export const DEFAULT_PAYMENT_AMOUNT = '1000000000';
+export const DEFAULT_PAYMENT_ADDRESS = '0203xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';

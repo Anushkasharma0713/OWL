@@ -1,0 +1,12 @@
+.env
+wallet.json
+node_modules/
+dist/
+contracts/target/
+contracts/wasm/
+contracts/build/
+contracts/.odra/
+contracts.json
+.env.local
+*.key
+*.pem

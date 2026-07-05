@@ -1,0 +1,12 @@
+FROM rustlang/rust:nightly-bookworm
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends wabt binaryen \
+ && rm -rf /var/lib/apt/lists/* \
+ && rustup target add wasm32-unknown-unknown
+
+WORKDIR /workspace
+
+COPY . .
+
+CMD ["cargo", "build", "--release", "--target", "wasm32-unknown-unknown"]

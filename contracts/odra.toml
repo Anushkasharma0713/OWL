@@ -1,0 +1,5 @@
+name = "casper-mind-contracts"
+version = "0.1.0"
+
+[[contracts]]
+fqn = "casper_mind_contracts::AuditLog"
