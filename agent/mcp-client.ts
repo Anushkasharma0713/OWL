@@ -1,3 +1,4 @@
+import https from "https";
 import axios from 'axios';
 import { agentAction, log } from './logger';
 
@@ -109,15 +110,25 @@ export class CasperMCPClient {
     log('info', 'MCP call started', { baseUrl, toolName, args });
 
     const response = await axios.post(
-      baseUrl,
-      {
-        jsonrpc: '2.0',
-        method: 'tools/call',
-        params: { name: toolName, arguments: args },
-        id: 1,
-      },
-      { headers: { 'Content-Type': 'application/json' } },
-    );
+    baseUrl,
+    {
+        jsonrpc: "2.0",
+        method: "tools/call",
+        params: {
+            name: toolName,
+            arguments: args
+        },
+        id: 1
+    },
+    {
+        headers: {
+            "Content-Type": "application/json"
+        },
+        httpsAgent: new https.Agent({
+            rejectUnauthorized: false
+        })
+    }
+);
 
     const body = response.data;
 

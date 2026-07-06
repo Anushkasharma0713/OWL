@@ -1,4 +1,6 @@
 import axios, { AxiosRequestConfig } from 'axios';
+import fs from 'fs';
+import path from 'path';
 import {
   AccountHash,
   Deploy,
@@ -33,15 +35,34 @@ export class X402Client {
   private publicKey: PublicKey;
 
   constructor(
-    privateKeyHex: string,
-    publicKeyHex: string,
-    private nodeUrl: string,
-    private chainName: string,
-    private facilitatorUrl: string,
-  ) {
-    this.privateKey = PrivateKey.fromHex(privateKeyHex, KeyAlgorithm.ED25519);
-    this.publicKey = PublicKey.fromHex(publicKeyHex);
+  privateKeyHex: string,
+  publicKeyHex: string,
+  private nodeUrl: string,
+  private chainName: string,
+  private facilitatorUrl: string,
+) {
+  this.publicKey = PublicKey.fromHex(publicKeyHex);
+
+  if (privateKeyHex && privateKeyHex.trim() !== "") {
+    this.privateKey = PrivateKey.fromHex(
+      privateKeyHex,
+      KeyAlgorithm.ED25519
+    );
+  } else {
+    const pemPath =
+      process.env.ACCOUNT_PRIVATE_KEY_PATH || "";
+
+    const pem = fs.readFileSync(
+      path.resolve(process.cwd(), pemPath),
+      "utf8"
+    );
+
+    this.privateKey = PrivateKey.fromPem(
+      pem,
+      KeyAlgorithm.ED25519
+    );
   }
+}
 
   async buildPaymentProof(toAddress: string, amountMotes: string): Promise<string> {
     log('info', 'Building x402 payment proof', { toAddress, amountMotes });

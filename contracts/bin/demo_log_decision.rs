@@ -16,16 +16,31 @@ fn main() {
     let mut contract = AuditLog::load(&env, address);
 
     env.set_gas(3_000_000_000u64);
-    contract.log_decision(
-        "SWAP".to_string(),
-        "CSPR".to_string(),
-        "sCSPR".to_string(),
-        1_000_000,
-        "Demo: price below buy threshold".to_string(),
-        "demo-tx-hash".to_string(),
-    );
+    let args: Vec<String> = std::env::args().collect();
 
-    let count = contract.get_count();
+if args.len() != 7 {
+    panic!(
+        "Usage: demo_log_decision ACTION TOKEN_IN TOKEN_OUT AMOUNT REASON TX_HASH"
+    );
+}
+
+let action = args[1].clone();
+let token_in = args[2].clone();
+let token_out = args[3].clone();
+let amount: u64 = args[4]
+    .parse()
+    .expect("Amount must be a number");
+let reason = args[5].clone();
+let tx_hash = args[6].clone();
+
+contract.log_decision(
+    action,
+    token_in,
+    token_out,
+    amount,
+    reason,
+    tx_hash,
+);    let count = contract.get_count();
     println!("Total decisions logged: {}", count);
 
     let latest = contract.get_latest(1);

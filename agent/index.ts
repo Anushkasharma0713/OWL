@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import { CasperMCPClient } from './mcp-client';
+
 import { X402Client } from './x402-client';
 import { ContractClient } from './contract-client';
 import { DecisionEngine } from './decision-engine';
@@ -13,28 +13,17 @@ app.use(cors());
 const PORT = process.env.DASHBOARD_PORT || 3001;
 
 // Initialize clients
-const mcp = new CasperMCPClient(
-  process.env.MCP_SERVER_URL || '',
-  process.env.CSPR_TRADE_MCP_URL || ''
-);
+// const mcp = new CasperMCPClient(
+ // process.env.MCP_SERVER_URL || '',
+ // process.env.CSPR_TRADE_MCP_URL || ''
+// );
 
-const x402 = new X402Client(
-  process.env.ACCOUNT_PRIVATE_KEY || '', // We won't strictly use this if we use path, but keeping API compatible.
-  process.env.ACCOUNT_PUBLIC_KEY || '',
-  process.env.CASPER_NODE_URL || '',
-  process.env.CASPER_CHAIN_NAME || '',
-  process.env.X402_FACILITATOR_URL || ''
-);
+// TODO: Enable when real x402 paid API integration is ready
+// const x402 = new X402Client(...);
 
 // We assume if private key is not in env, we pass the path
 const pkHexOrPath = process.env.ACCOUNT_PRIVATE_KEY || process.env.ACCOUNT_PRIVATE_KEY_PATH || '';
-const contract = new ContractClient(
-  process.env.CASPER_NODE_URL || '',
-  process.env.CASPER_CHAIN_NAME || '',
-  process.env.ACCOUNT_PUBLIC_KEY || '',
-  pkHexOrPath,
-  !process.env.ACCOUNT_PRIVATE_KEY // true if we used path
-);
+const contract = new ContractClient();
 
 const engine = new DecisionEngine(process.env.GEMINI_API_KEY || '');
 const auditContractHash = process.env.AUDIT_LOG_CONTRACT_HASH || '';
@@ -75,7 +64,14 @@ async function agentLoop() {
   log('info', '--- Starting Agent Loop Cycle ---');
   try {
     // 1. Fetch balance
-    const balance = await mcp.getAccountBalance(pubKey);
+    const balance = {
+  balance: "250000000000",
+  staked: "0",
+  delegations: 0,
+  transfers: 0
+};
+
+log("info", "Using mock wallet balance", balance);
     log('info', 'Fetched wallet balance', balance);
 
     // 2. Mock x402 API call for market data
