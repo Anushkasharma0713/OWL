@@ -1,9 +1,9 @@
 import 'dotenv/config';
-import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
   Args,
+  Key,
   CLValue,
   Deploy,
   DeployHeader,
@@ -11,17 +11,14 @@ import {
   HttpHandler,
   KeyAlgorithm,
   PrivateKey,
-  PublicKey,
   RpcClient,
 } from 'casper-js-sdk';
 import { log } from '../agent/logger';
 
 const ROOT = process.cwd();
-const CONTRACTS_DIR = path.join(ROOT, 'contracts');
-const DIST_DIR = path.join(ROOT, 'dist');
-const WASM_PATH = path.join(DIST_DIR, 'audit_log.wasm');
+const WASM_PATH = path.join(ROOT, 'contracts', 'wasm', 'AuditLog.wasm');
 const CONTRACTS_JSON = path.join(ROOT, 'contracts.json');
-const DEPLOY_PAYMENT_MOTES = '50000000000';
+const DEPLOY_PAYMENT_MOTES = '150000000000'; // 150 CSPR
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -29,47 +26,27 @@ function requireEnv(name: string): string {
   return value;
 }
 
-function buildWasm(): void {
-  fs.mkdirSync(DIST_DIR, { recursive: true });
-
-  log('info', 'Compiling Odra contract to WASM');
-  try {
-    execSync('cargo odra build -c audit_log --output ../dist/audit_log.wasm', {
-      cwd: CONTRACTS_DIR,
-      stdio: 'inherit',
-    });
-  } catch {
-    execSync('cargo odra build -c audit_log', {
-      cwd: CONTRACTS_DIR,
-      stdio: 'inherit',
-    });
-
-    const defaultWasm = path.join(CONTRACTS_DIR, 'wasm', 'audit_log.wasm');
-    if (!fs.existsSync(defaultWasm)) {
-      throw new Error(`WASM not found at ${defaultWasm}. Install cargo-odra and retry.`);
-    }
-    fs.copyFileSync(defaultWasm, WASM_PATH);
-  }
-
-  if (!fs.existsSync(WASM_PATH)) {
-    throw new Error(`WASM output missing at ${WASM_PATH}`);
-  }
-}
-
 async function deploy(): Promise<void> {
   const nodeUrl = requireEnv('CASPER_NODE_URL');
   const chainName = requireEnv('CASPER_CHAIN_NAME');
-  const publicKeyHex = requireEnv('ACCOUNT_PUBLIC_KEY');
-  const privateKeyHex = requireEnv('ACCOUNT_PRIVATE_KEY');
+  const pemRelPath = requireEnv('ACCOUNT_PRIVATE_KEY_PATH');
 
-  buildWasm();
+  if (!fs.existsSync(WASM_PATH)) {
+    throw new Error(
+      `WASM not found at ${WASM_PATH}. Run "cd contracts && cargo odra build -b casper" first.`,
+    );
+  }
+
+  const pemPath = path.join(ROOT, pemRelPath);
+  const pemContent = fs.readFileSync(pemPath, 'utf8');
+  const privateKey = PrivateKey.fromPem(pemContent, KeyAlgorithm.SECP256K1);
+  const publicKey = privateKey.publicKey;
 
   const wasmBytes = fs.readFileSync(WASM_PATH);
-  const privateKey = PrivateKey.fromHex(privateKeyHex, KeyAlgorithm.ED25519);
-  const publicKey = PublicKey.fromHex(publicKeyHex);
 
+  // AuditLog::init(owner: Address) — pass our own account as owner
   const runtimeArgs = Args.fromMap({
-    owner: CLValue.newCLPublicKey(publicKey),
+    owner: CLValue.newCLKey(Key.newKey(publicKey.accountHash().toPrefixedString())),
   });
 
   const header = DeployHeader.default();
@@ -78,34 +55,30 @@ async function deploy(): Promise<void> {
 
   const payment = ExecutableDeployItem.standardPayment(DEPLOY_PAYMENT_MOTES);
   const session = ExecutableDeployItem.newModuleBytes(wasmBytes, runtimeArgs);
-  const deploy = Deploy.makeDeploy(header, payment, session);
-  deploy.sign(privateKey);
+  const deployObj = Deploy.makeDeploy(header, payment, session);
+  deployObj.sign(privateKey);
 
-  const deployHash = deploy.hash.toHex();
-  log('info', 'Submitting contract deploy', { deployHash, wasmBytes: wasmBytes.length });
+  const deployHash = deployObj.hash.toHex();
+  log('info', 'Submitting AuditLog contract deploy', { deployHash, wasmBytes: wasmBytes.length });
 
   const rpcUrl = nodeUrl.endsWith('/rpc') ? nodeUrl : `${nodeUrl.replace(/\/$/, '')}/rpc`;
   const rpc = new RpcClient(new HttpHandler(rpcUrl));
-  await rpc.putDeploy(deploy);
+  await rpc.putDeploy(deployObj);
 
-  const record = {
-    deployHash,
-    contractHash: null as string | null,
-    wasmPath: WASM_PATH,
-    chainName,
-    deployedAt: new Date().toISOString(),
-  };
-
-  fs.writeFileSync(CONTRACTS_JSON, JSON.stringify(record, null, 2));
   fs.writeFileSync(
-    path.join(ROOT, '.env.local'),
-    `AUDIT_LOG_DEPLOY_HASH=${deployHash}\nAUDIT_LOG_WASM_PATH=${WASM_PATH}\n`,
+    CONTRACTS_JSON,
+    JSON.stringify(
+      { deployHash, wasmPath: WASM_PATH, chainName, deployedAt: new Date().toISOString() },
+      null,
+      2,
+    ),
   );
 
   console.log('\nDeploy submitted:', deployHash);
-  console.log('Verify at: https://testnet.cspr.live/deploy/', deployHash);
-  console.log('Saved to:', CONTRACTS_JSON);
-  console.log('Note the contract hash from the explorer after success (needed for Phase 5).');
+  console.log('Track it at: https://testnet.cspr.live/deploy/' + deployHash);
+  console.log('\nOnce status shows "Success", open your account page on cspr.live,');
+  console.log('find the new Named Key for the contract, and copy the contract hash');
+  console.log('into your .env as AUDIT_LOG_CONTRACT_HASH.');
 }
 
 deploy().catch((error) => {
