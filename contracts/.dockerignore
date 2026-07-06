@@ -1,5 +1,0 @@
-target
-wasm
-build
-.cargo
-.git
